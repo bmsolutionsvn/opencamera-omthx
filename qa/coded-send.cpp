@@ -67,7 +67,12 @@ int main() {
     ok(w.got, "HX1b: a video record arrived");
     ok(w.ext.codec == Codec::HEVC, "HX1c: VideoExtHeader.codec is 'HEVC'");
     ok(w.payload.size() == au.size() && std::memcmp(w.payload.data(), au.data(), au.size()) == 0,
-       "HX2: the payload is byte-identical to the access unit");
+       "HX2: the access unit is delivered byte-identical");
+    const std::string seq1 = "<OMTHX Seq=\"1\" />";
+    ok(w.h.metadataLength == seq1.size() + 1 &&
+       w.payload.size() == au.size() + w.h.metadataLength &&
+       std::memcmp(w.payload.data() + au.size(), seq1.c_str(), seq1.size() + 1) == 0,
+       "HX2b: the coded frame carries <OMTHX Seq> after its payload, NUL-terminated");
 
     // ---- HX3/HX4: geometry and timestamp travel with each frame ----------------------------
     std::vector<uint8_t> au2(1500, 0x5A);

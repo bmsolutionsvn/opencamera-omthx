@@ -176,6 +176,9 @@ int64_t omt_send_get_frames_sent(omt_send_t* i) { return i ? reinterpret_cast<Se
 int64_t omt_send_get_frames_dropped(omt_send_t* i) { return i ? reinterpret_cast<Sender*>(i)->getStats().totalFramesDropped : 0; }
 int64_t omt_send_get_recent_drops_and_reset(omt_send_t* i) { return i ? reinterpret_cast<Sender*>(i)->getRecentDropsAndReset() : 0; }
 int64_t omt_send_get_bytes_sent(omt_send_t* i) { return i ? reinterpret_cast<Sender*>(i)->getStats().totalBytesSent : 0; }
+int omt_send_take_keyframe_request(omt_send_t* i) {
+    return i && reinterpret_cast<Sender*>(i)->takeKeyframeRequest() ? 1 : 0;
+}
 void omt_send_set_info_str(omt_send_t*, const char*, const char*) {}
 void omt_send_set_quality(omt_send_t*, OMTQuality) {}
 int omt_send_get_profile(omt_send_t*) { return 0; }
@@ -498,7 +501,7 @@ int main() {
            "C1e rate is the caller's (30/1)");
         ok(g_lastFrame.aspectRatio == 128.0f / 72.0f, "C1f aspect is width/height");
         ok(g_lastFrame.flags == OMTVideoFlags_None, "C1g no flags are claimed");
-        ok(g_lastFrame.colorSpace == ColorSpace::BT601, "C1h a 72-line frame is 601, like the raw path");
+        ok(g_lastFrame.colorSpace == ColorSpace::BT709, "C1h a coded frame is 709 at every size (H1)");
         ok(g_lastFrame.timestamp == ptsNs / 100, "C1i nanoseconds became 100 ns ticks");
         ok(g_lastFrame.dataLength == (int)au.size(), "C1j the whole access unit is the payload");
         ok(g_lastFrame.data == static_cast<void*>(reinterpret_cast<FakeBuf*>(handle)->bytes.data()),
