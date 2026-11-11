@@ -5,6 +5,7 @@
 
 #include "OMTSender.h"
 #include "OMTProtocol.h"
+#include "OMTHxMetadata.h"
 // The public C enum (OMTCodec_HEVC/H264): the tags below are pinned against it at compile time.
 #include "libomt.h"
 #include "../../libvmx/src/vmxcodec.h"
@@ -835,6 +836,8 @@ int Sender::send(const MediaFrame& frame) {
     // passed through untouched and the tag says which codec made it. Everything else - the gate
     // before the no-clients shortcut, the counters, the channel fan-out - is the same path.
     const bool coded = isCodedCodec(frame.codec);
+    // Numbered before any refusal: a coded frame that never reaches a receiver is a gap it must see.
+    const uint64_t seq = coded ? ++codedSeq_ : 0;
 
     // Runs BEFORE the no-clients shortcut, like the colour-space gate it absorbs: a frame the
     // buffer cannot honour is refused whether or not anyone is watching, so the device that would
@@ -910,6 +913,9 @@ int Sender::send(const MediaFrame& frame) {
     // The payload pointer is chosen once, here: a coded frame's bytes are the caller's access unit,
     // not the VMX encode buffer (which is empty on that path and would hand sendAsync a null).
     const uint8_t* payload = coded ? static_cast<const uint8_t*>(frame.data) : encodeBuffer_.data();
+    // OMT-HX only; plain OMT (VMX) keeps its header exactly as before.
+    const std::string meta = coded ? attachSeq(header, seq) : std::string();
+    const size_t metaLen = coded ? meta.size() + 1 : 0;
     int totalSent = 0;
     {
         std::lock_guard<std::mutex> lock(channelsMutex_);
@@ -921,7 +927,7 @@ int Sender::send(const MediaFrame& frame) {
             
             int sent = ch->sendAsync(&header, sizeof(header),
                                      &extHeader, sizeof(extHeader),
-                                     payload, encodedLen);
+                                     payload, encodedLen, meta.c_str(), metaLen);
             if (sent > 0) {
                 totalSent += sent;
             }
@@ -991,6 +997,8 @@ void Sender::onDisconnected(Channel* channel) {
     }
     // Cleanup will happen on next send or getStats call
 }
+
+void Sender::onKeyframeRequested(Channel* /*channel*/) { keyframeRequested_ = true; }
 
 void Sender::onTallyChanged(Channel* channel) {
     LOGI("Tally changed: preview=%d, program=%d",

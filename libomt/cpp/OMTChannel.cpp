@@ -4,6 +4,7 @@
  */
 
 #include "OMTChannel.h"
+#include "OMTHxMetadata.h"
 #include <cerrno>
 #include <chrono>
 #include <cstring>
@@ -259,10 +260,11 @@ bool Channel::sendMetadataSync(const char* xml) {
 
 int Channel::sendAsync(const void* headerData, size_t headerLen,
                        const void* extHeaderData, size_t extHeaderLen,
-                       const void* payloadData, size_t payloadLen) {
+                       const void* payloadData, size_t payloadLen,
+                       const void* trailerData, size_t trailerLen) {
     if (!connected_) return 0;
     
-    size_t totalLen = headerLen + extHeaderLen + payloadLen;
+    size_t totalLen = headerLen + extHeaderLen + payloadLen + trailerLen;
     
     if (totalLen > static_cast<size_t>(Constants::VIDEO_MAX_SIZE)) {
         framesDropped_++;
@@ -308,6 +310,8 @@ int Channel::sendAsync(const void* headerData, size_t headerLen,
     memcpy(buf->data.data() + offset, extHeaderData, extHeaderLen);
     offset += extHeaderLen;
     memcpy(buf->data.data() + offset, payloadData, payloadLen);
+    offset += payloadLen;
+    if (trailerLen) memcpy(buf->data.data() + offset, trailerData, trailerLen);  // per-frame metadata
     buf->length = totalLen;
     
     {
@@ -742,6 +746,11 @@ void Channel::processMetadata(const std::string& xml) {
         return;
     }
     
+    if (isKeyframeRequest(xml)) {
+        if (listener_) listener_->onKeyframeRequested(this);
+        return;
+    }
+
     LOGD("Unknown metadata: %s", xml.c_str());
 }
 

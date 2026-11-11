@@ -266,6 +266,9 @@ int64_t omt_send_get_frames_sent(omt_send_t* i) { return i ? reinterpret_cast<Se
 int64_t omt_send_get_frames_dropped(omt_send_t* i) { return i ? reinterpret_cast<Sender*>(i)->getStats().totalFramesDropped : 0; }
 int64_t omt_send_get_recent_drops_and_reset(omt_send_t* i) { return i ? reinterpret_cast<Sender*>(i)->getRecentDropsAndReset() : 0; }
 int64_t omt_send_get_bytes_sent(omt_send_t* i) { return i ? reinterpret_cast<Sender*>(i)->getStats().totalBytesSent : 0; }
+int omt_send_take_keyframe_request(omt_send_t* i) {
+    return i && reinterpret_cast<Sender*>(i)->takeKeyframeRequest() ? 1 : 0;
+}
 void omt_send_set_info_str(omt_send_t*, const char*, const char*) {}
 void omt_send_set_quality(omt_send_t*, OMTQuality) {}
 int omt_send_get_profile(omt_send_t*) { return 0; }

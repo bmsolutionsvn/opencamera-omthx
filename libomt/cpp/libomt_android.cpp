@@ -283,6 +283,10 @@ int64_t omt_send_get_bytes_sent(omt_send_t* instance) {
     return sender->getStats().totalBytesSent;
 }
 
+int omt_send_take_keyframe_request(omt_send_t* instance) {
+    return instance && reinterpret_cast<omt::Sender*>(instance)->takeKeyframeRequest() ? 1 : 0;
+}
+
 int omt_send_get_profile(omt_send_t* instance) {
     if (!instance) return 0;
     auto* sender = reinterpret_cast<omt::Sender*>(instance);

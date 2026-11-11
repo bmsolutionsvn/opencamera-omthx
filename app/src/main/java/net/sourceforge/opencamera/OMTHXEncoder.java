@@ -3,6 +3,8 @@ package net.sourceforge.opencamera;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
+import android.os.Build;
+import android.os.Bundle;
 import android.util.Log;
 import android.view.Surface;
 
@@ -29,6 +31,7 @@ public class OMTHXEncoder {
 
     /** One encoded access unit, ready for {@code OMTSender.sendCoded}. */
     public interface Sink {
+        /** {@code data}/{@code offset}/{@code length} are valid only for the duration of this call. */
         void onAccessUnit(ByteBuffer data, int offset, int length, int codecTag,
                           int width, int height, int fpsN, int fpsD, long ptsNs, boolean keyframe);
     }
@@ -44,6 +47,7 @@ public class OMTHXEncoder {
     private Thread thread;
     private Sink sink;
     private byte[] csd;
+    private ByteBuffer headerBuffer;
     private boolean released;
 
     /**
@@ -61,6 +65,14 @@ public class OMTHXEncoder {
         MediaFormat format = MediaFormat.createVideoFormat(mime, width, height);
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT,
                 MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            // The OMT-HX header declares BT.709 limited range (OMTBridge.cpp); the encoder must code
+            // the bytes that way, or a receiver honouring the range stretches the levels. These keys
+            // exist from API 24, and minSdk is 21.
+            format.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
+            format.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
+            format.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+        }
         format.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
         format.setInteger(MediaFormat.KEY_BITRATE_MODE,
                 MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR);
@@ -88,6 +100,17 @@ public class OMTHXEncoder {
     /** The surface to hand to the Camera2 session in HX mode. */
     public Surface getInputSurface() {
         return surface;
+    }
+
+    /** Makes the next frame a keyframe, so a receiver that lost a frame recovers now, not at the next IDR. */
+    public void requestKeyframe() {
+        Bundle params = new Bundle();
+        params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+        try {
+            codec.setParameters(params);
+        } catch (IllegalStateException e) {
+            Log.d(TAG, "keyframe request after stop: " + e);
+        }
     }
 
     /** Starts the codec and the drain thread. */
@@ -222,8 +245,14 @@ public class OMTHXEncoder {
         final long ptsNs = info.presentationTimeUs * 1000L;
         if (keyframe && csd != null && csd.length > 0) {
             // The encoder handed the parameter sets out of band: a receiver joining here needs them
-            // in front of this IDR, exactly once.
-            ByteBuffer withHeaders = ByteBuffer.allocateDirect(csd.length + info.size);
+            // in front of this IDR, exactly once. One buffer, grown on demand: the sink copies the
+            // bytes into the sender's queue before it returns, so the next keyframe may overwrite it.
+            final int needed = csd.length + info.size;
+            if (headerBuffer == null || headerBuffer.capacity() < needed) {
+                headerBuffer = ByteBuffer.allocateDirect(needed);
+            }
+            ByteBuffer withHeaders = headerBuffer;
+            withHeaders.clear();
             withHeaders.put(csd);
             withHeaders.put(buffer);
             withHeaders.flip();

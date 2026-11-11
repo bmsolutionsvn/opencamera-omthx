@@ -12,6 +12,7 @@ import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.view.Surface;
 
 import java.nio.ByteBuffer;
@@ -249,11 +250,16 @@ public class OMTStreamingManager {
                 final int bitrate = OMTHXFormat.bitrate(width, height, fps, quality, hevc);
                 final int codecTag = hevc ? OMTSender.CODEC_HEVC : OMTSender.CODEC_H264;
                 hxEncoder = new OMTHXEncoder(mime, codecTag, width, height, fps, bitrate);
-                hxEncoder.start((data, offset, length, tag, w, h, fpsN, fpsD, ptsNs, keyframe) -> {
+                final OMTHXEncoder enc = hxEncoder;
+                final KeyframeGate keyframeGate = new KeyframeGate();
+                enc.start((data, offset, length, tag, w, h, fpsN, fpsD, ptsNs, keyframe) -> {
                     streamFrames++;
                     final OMTSender sender = omtSender;
                     if (sender != null) {
                         sender.sendCoded(data, offset, length, tag, w, h, fpsN, fpsD, ptsNs);
+                        // A receiver lost a frame: answer with one keyframe, however many ask at once.
+                        if (sender.takeKeyframeRequest()) keyframeGate.request();
+                        if (keyframeGate.take(SystemClock.elapsedRealtime())) enc.requestKeyframe();
                     }
                 });
                 Log.i(TAG, "OMT HX encoder started: " + width + "x" + height + "@" + fps + " " + mime

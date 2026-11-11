@@ -322,6 +322,11 @@ public class OMTSender {
         return isInitialized ? nativeGetRingRefused() : 0;
     }
 
+    /** True once after an OMT-HX receiver lost a frame and asked for a keyframe. */
+    public boolean takeKeyframeRequest() {
+        return isInitialized && nativeTakeKeyframeRequest();
+    }
+
     /**
      * Get the number of currently connected receivers.
      */
@@ -481,6 +486,8 @@ public class OMTSender {
     private native void nativeSetSenderInfo(String productName, String manufacturer);
 
     private native void nativeCleanup();
+
+    private native boolean nativeTakeKeyframeRequest();
 
     // Statistics native methods
     private native long nativeGetFramesSent();
