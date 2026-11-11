@@ -249,11 +249,14 @@ public class OMTStreamingManager {
                 final int bitrate = OMTHXFormat.bitrate(width, height, fps, quality, hevc);
                 final int codecTag = hevc ? OMTSender.CODEC_HEVC : OMTSender.CODEC_H264;
                 hxEncoder = new OMTHXEncoder(mime, codecTag, width, height, fps, bitrate);
-                hxEncoder.start((data, offset, length, tag, w, h, fpsN, fpsD, ptsNs, keyframe) -> {
+                final OMTHXEncoder enc = hxEncoder;
+                enc.start((data, offset, length, tag, w, h, fpsN, fpsD, ptsNs, keyframe) -> {
                     streamFrames++;
                     final OMTSender sender = omtSender;
                     if (sender != null) {
                         sender.sendCoded(data, offset, length, tag, w, h, fpsN, fpsD, ptsNs);
+                        // A receiver lost a frame: answer with a keyframe now instead of freezing up to 1 s.
+                        if (sender.takeKeyframeRequest()) enc.requestKeyframe();
                     }
                 });
                 Log.i(TAG, "OMT HX encoder started: " + width + "x" + height + "@" + fps + " " + mime

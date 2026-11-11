@@ -94,6 +94,8 @@ public:
     virtual void onDisconnected(class Channel* channel) = 0;
     virtual void onTallyChanged(class Channel* channel) = 0;
     virtual void onQualityChanged(class Channel* channel) = 0;
+    /// An OMT-HX receiver lost a frame and asks for a keyframe.
+    virtual void onKeyframeRequested(class Channel* /*channel*/) {}
 };
 
 /**
@@ -160,7 +162,8 @@ public:
     // Send methods
     int sendAsync(const void* headerData, size_t headerLen,
                   const void* extHeaderData, size_t extHeaderLen,
-                  const void* payloadData, size_t payloadLen);
+                  const void* payloadData, size_t payloadLen,
+                  const void* trailerData = nullptr, size_t trailerLen = 0);
     
     bool sendMetadataSync(const char* xml);
     

@@ -222,7 +222,13 @@ public:
      */
     void setQuality(Quality quality);
 
+    /// True once after any OMT-HX receiver asked for a keyframe; the caller's encoder makes one.
+    bool takeKeyframeRequest() { return keyframeRequested_.exchange(false); }
+
 private:
+    std::atomic<uint64_t> codedSeq_{0};          // <OMTHX Seq>, one per coded frame handed to send()
+    std::atomic<bool> keyframeRequested_{false};
+
     // Configuration
     SenderConfig config_;
     
@@ -333,6 +339,7 @@ protected:
     void onDisconnected(Channel* channel) override;
     void onTallyChanged(Channel* channel) override;
     void onQualityChanged(Channel* channel) override;
+    void onKeyframeRequested(Channel* channel) override;
 
 private:
     // Profile selection

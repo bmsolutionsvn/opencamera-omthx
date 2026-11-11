@@ -3,6 +3,7 @@ package net.sourceforge.opencamera;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
+import android.os.Bundle;
 import android.util.Log;
 import android.view.Surface;
 
@@ -88,6 +89,17 @@ public class OMTHXEncoder {
     /** The surface to hand to the Camera2 session in HX mode. */
     public Surface getInputSurface() {
         return surface;
+    }
+
+    /** Makes the next frame a keyframe, so a receiver that lost a frame recovers now, not at the next IDR. */
+    public void requestKeyframe() {
+        Bundle params = new Bundle();
+        params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+        try {
+            codec.setParameters(params);
+        } catch (IllegalStateException e) {
+            Log.d(TAG, "keyframe request after stop: " + e);
+        }
     }
 
     /** Starts the codec and the drain thread. */

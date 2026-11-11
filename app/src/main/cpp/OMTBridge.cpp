@@ -786,8 +786,9 @@ Java_net_sourceforge_opencamera_OMTSender_nativeSendCoded(
     frame.FrameRateD = frameRateD;
     frame.AspectRatio = (float)width / (float)height;
     frame.Flags = OMTVideoFlags_None;
-    // Same height rule as the NV12 path (OMTBridge.cpp): HD and above is BT.709.
-    frame.ColorSpace = (height >= 720) ? OMTColorSpace_BT709 : OMTColorSpace_BT601;
+    // The coded stream is BT.709 limited range at every size: that is what the encoder is told
+    // to code (OMTHXEncoder), and the header must describe the bytes it carries.
+    frame.ColorSpace = OMTColorSpace_BT709;
     // The wire carries 100 ns ticks; MediaCodec reports nanoseconds.
     frame.Timestamp = ptsNs / 100;
     frame.Data = static_cast<uint8_t*>(data) + offset;
@@ -945,6 +946,7 @@ extern int64_t omt_send_get_frames_sent(omt_send_t* instance);
 extern int64_t omt_send_get_frames_dropped(omt_send_t* instance);
 extern int64_t omt_send_get_recent_drops_and_reset(omt_send_t* instance);
 extern int64_t omt_send_get_bytes_sent(omt_send_t* instance);
+extern int omt_send_take_keyframe_request(omt_send_t* instance);
 // Custom helper
 extern void omt_send_set_info_str(omt_send_t* instance, const char* product, const char* manufacturer);
 extern void omt_send_set_quality(omt_send_t* instance, OMTQuality quality);
@@ -1041,6 +1043,14 @@ Java_net_sourceforge_opencamera_OMTSender_nativeGetBytesSent(
     std::lock_guard<std::mutex> lock(g_senderMutex);
     if (g_sender == nullptr) return 0;
     return (jlong)omt_send_get_bytes_sent(g_sender);
+}
+
+/** True once after an OMT-HX receiver asked for a keyframe (it lost a frame). */
+JNIEXPORT jboolean JNICALL
+Java_net_sourceforge_opencamera_OMTSender_nativeTakeKeyframeRequest(
+        JNIEnv* /* env */, jobject /* this */) {
+    std::lock_guard<std::mutex> lock(g_senderMutex);
+    return g_sender != nullptr && omt_send_take_keyframe_request(g_sender) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern int omt_send_get_profile(omt_send_t* instance);
