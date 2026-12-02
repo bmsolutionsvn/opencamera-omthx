@@ -5,10 +5,25 @@ Audited and improved 2026-10-15 by an autonomous coding agent on a Linux box
 picks this up next: it says what the code does, what was changed, how it was
 verified, **what was not verified**, and what is left.
 
-Branches: `https://github.com/yd-zd/opencamera-omt` (fork; `ysdede/opencamera-omt`
-is the upstream and the reviewing account has no write access to it).
-Top of the stack: **`fix/omt-announcement-truthfulness`** — it contains all 8
-commits below, stacked in dependency order so each one builds on its own.
+**Repo now (updated 2026-12-03):** `https://github.com/bmsolutionsvn/opencamera-omthx`,
+branch `master`. The 8-commit audit stack below is merged into `master`; the old
+`yd-zd/opencamera-omt` fork and its `fix/omt-announcement-truthfulness` branch are
+history only.
+
+### Since this handoff
+
+- **2026-10-22 — OMT HX sending:** a MediaCodec H.264/HEVC encoder streams from the
+  encoder surface, with Full/HX mode settings
+  (`docs/superpowers/plans/2026-10-22-omt-hx-sending.md`). The diagram below shows
+  only the Full (VMX) path.
+- **2026-10-27 — transmitter only:** the shutter is Go Live/Stop; the app no longer
+  takes photos or records. HX can stream 60 fps from a 120 fps high-speed session.
+  Verified on a Xiaomi 14T Pro.
+- **2026-11-06 —** the app is renamed OMT Camera (`OMTCamera.apk`).
+- **2026-11-11 —** answers a receiver's keyframe request (at most one per 200 ms),
+  tags HX frames with a sequence number, and signals BT.709 limited range.
+
+The audit stack, as it was handed off:
 
 ```
 289ff28b  fix(omt): an announcement that never registered no longer claims to be discoverable

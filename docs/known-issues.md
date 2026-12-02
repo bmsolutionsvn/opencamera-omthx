@@ -10,14 +10,13 @@ OMT code.
 - **No audio.** The app has never sent audio; HX is video only.
 - **No alpha, no 10-bit.** The coded path is 8-bit 4:2:0 progressive, and the
   sender refuses an access unit that claims otherwise.
-- **No incoming keyframe request handling.** A lost frame is recovered by the
-  next 1 s IDR rather than an on-demand keyframe. On a flaky link, lower the
-  frame rate or use Full mode if that recovery window is too long.
+- ~~**No incoming keyframe request handling.**~~ **Fixed 2026-11-11** (`1d10964f`,
+  `fed4f45d`): a receiver's keyframe request forces an IDR, at most one per 200 ms.
 - **No preview/multiview stream.** A receiver asking for one gets program only.
-- **No high-speed video profiles.** `CameraController2` leaves the OMT surface out of any
-  high-speed capture session, so HX refuses to start (with a toast) when the current video profile
-  is 120/240 fps. Pick 60 fps or lower. The clamp to "up to 4K120" therefore means up to 4K at the
-  highest rate the device offers in a *normal* session.
+- **High-speed profiles: HX only, and the stream is capped at the encoder rate.**
+  Since 2026-10-27 (`1718fa54`), HX streams from a
+  constrained high-speed session while not recording, so "60 (120 HS)" streams 60 fps.
+  Full (VMX) mode still refuses high speed, with a toast.
 - **No live re-clamp.** Encoder capabilities can shrink under thermal load; the
   stream keeps the geometry chosen at start. Restart streaming if the device
   throttles.
